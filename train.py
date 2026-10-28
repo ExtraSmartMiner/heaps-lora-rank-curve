@@ -139,7 +139,8 @@ def train_one_epoch(model, loader, optimizer, scheduler, device):
         # bf16 mixed precision: inside autocast, matrix multiplications run in bfloat16 (faster, less
         # memory) while the weights themselves stay float32. bf16 has the same exponent range as
         # float32, so gradients do not underflow and no loss scaling (GradScaler) is needed (fp16 would).
-        with torch.autocast(device_type=device.type, dtype=torch.bfloat16):
+        # Only on the GPU: most CPUs have no fast bf16 math, so on a CPU (smoke test) we stay in float32.
+        with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=(device.type == "cuda")):
             logits = model(pixel_values=images).logits  # (32, 100) raw class scores
             # Cross-entropy = -log(softmax probability of the correct class), averaged over the batch.
             # It penalizes the model for putting low probability on the true aircraft variant.
@@ -172,7 +173,7 @@ def evaluate(model, loader, device):
     for images, labels in loader:
         images = images.to(device, non_blocking=True)
         labels = labels.to(device, non_blocking=True)
-        with torch.autocast(device_type=device.type, dtype=torch.bfloat16):
+        with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=(device.type == "cuda")):
             logits = model(pixel_values=images).logits
         loss_sum += F.cross_entropy(logits.float(), labels, reduction="sum").item()
         correct += (logits.argmax(dim=1) == labels).sum().item()
