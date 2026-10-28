@@ -1,0 +1,14 @@
+# Exact versions used for every result in this repo.
+# Tested with Python 3.13 on Windows 11, NVIDIA RTX 3080 (CUDA 13.0 builds of PyTorch).
+#
+# Install:  pip install -r requirements.txt
+# The line below lets pip find the CUDA 13.0 builds of torch/torchvision on PyTorch's own package index.
+--extra-index-url https://download.pytorch.org/whl/cu130
+
+torch==2.14.1+cu130          # tensors, autograd, GPU training
+torchvision==0.29.1+cu130    # FGVC-Aircraft dataset class + image transforms
+transformers==5.18.0         # the ViT-B/16 model code + pretrained weights loader
+peft==0.21.2                 # LoRA implementation (base repository, used unmodified)
+numpy==2.5.2
+pillow==12.3.0               # image decoding (used by torchvision)
+matplotlib==3.11.2           # results plot

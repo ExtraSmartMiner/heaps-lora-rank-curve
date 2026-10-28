@@ -1,0 +1,10 @@
+# Python environment (rebuilt from requirements.txt)
+.venv/
+__pycache__/
+*.pyc
+
+# Dataset: multi-GB, GitHub rejects files > 100 MB. Fetched by download_data.py instead.
+data/
+
+# Smoke-test logs: a quick "does it run" check, not results
+runs/smoke/
