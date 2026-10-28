@@ -15,10 +15,14 @@ STAGES
               head-only, full fine-tuning, and LoRA at r = 1, 2, 4, 8, 16, 32, 64.   -> runs/final/
             Every LoRA rank reuses the learning rate found at r = 8, so rank is the only change.
 
+    all   : grid, then final, then summarize.py (tables + plot). THE HEADLINE RESULT, one command.
+            ~2.5 hours on one RTX 3080.
+
 RUN
     python run_experiments.py smoke
     python run_experiments.py grid
     python run_experiments.py final
+    python run_experiments.py all
 
 Every training run is a separate `python train.py ...` process (so each starts with a clean GPU).
 A run whose log file already exists is skipped, so an interrupted stage can simply be restarted.
@@ -151,11 +155,21 @@ def stage_final():
 
 
 # =====================================================================================================
-# 5. COMMAND LINE
+# 5. STAGE: ALL (the headline result in one command)
+# =====================================================================================================
+def stage_all():
+    import summarize   # imported here so the other stages do not need matplotlib
+    stage_grid()
+    stage_final()
+    summarize.main()
+
+
+# =====================================================================================================
+# 6. COMMAND LINE
 # =====================================================================================================
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run the project's experiments.")
-    parser.add_argument("stage", choices=["smoke", "grid", "final"])
+    parser.add_argument("stage", choices=["smoke", "grid", "final", "all"])
     stage = parser.parse_args().stage
 
-    {"smoke": stage_smoke, "grid": stage_grid, "final": stage_final}[stage]()
+    {"smoke": stage_smoke, "grid": stage_grid, "final": stage_final, "all": stage_all}[stage]()
