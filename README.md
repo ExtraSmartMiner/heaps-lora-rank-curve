@@ -48,7 +48,8 @@ Tested with Python 3.13 on Windows 11 with an NVIDIA RTX 3080 (10 GB).
 python -m venv .venv                  # then activate it
 pip install -r requirements.txt       # pinned versions (CUDA 13.0 builds of PyTorch)
 python download_data.py               # FGVC-Aircraft, ~2.75 GB, from the official Oxford site -> data/
-python run_experiments.py smoke       # SMOKE TEST: 300 images, 1 epoch, head-only + LoRA r=8 (< 1 min on the GPU)
+python run_experiments.py smoke       # SMOKE TEST: 300 images, 1 epoch, head-only + LoRA r=8
+                                      #   (~1 min on an RTX 3080; ~5 min on a CPU only, i7-8700K, float32)
 python run_experiments.py all         # HEADLINE RESULT: LR grid -> final runs -> tables + plot (~2.5 h on the GPU)
 ```
 
