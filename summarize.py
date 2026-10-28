@@ -23,6 +23,7 @@ Every number it prints comes straight from the JSON logs; nothing is typed in by
 =====================================================================================================
 """
 import json
+import math
 from pathlib import Path
 
 import matplotlib
@@ -37,6 +38,7 @@ FINAL_DIR = Path(config.RUNS_DIR) / "final"
 RESULTS_DIR = Path(config.RESULTS_DIR)
 
 METHOD_LABEL = {"head": "Head-only (linear probe)", "lora": "LoRA (query + value)", "full": "Full fine-tuning"}
+TEST_SET_SIZE = 3333   # official FGVC-Aircraft test split (checked by download_data.py)
 
 
 # =====================================================================================================
@@ -114,7 +116,7 @@ def write_results_table(final_logs):
             f"{g['peak_gpu_mem_gb']:.2f} | {g['sec_per_step_median']:.3f} | {g['total_minutes']:.1f} | "
             f"{env['gpu']} | `{env['git_commit'][:7]}` | `{g['log_file']}` |")
 
-    lora_runs = [g for g in final_logs if g["config"]["method"] == "lora"]
+    lora_runs = sorted((g for g in final_logs if g["config"]["method"] == "lora"), key=lambda g: g["config"]["rank"])
     analysis = flatten_analysis(lora_runs)
     if analysis:
         flatten_rank, acc64, gap8 = analysis
@@ -124,7 +126,17 @@ def write_results_table(final_logs):
             verdict = ("supported (r = 8 is within 2 points of r = 64)" if gap8 <= config.FLATTEN_TOLERANCE_PTS
                        else "rejected (r = 8 is more than 2 points below r = 64)")
             lines.append(f"**Hypothesis (flatten point <= 8):** {verdict}; r = 64 minus r = 8 = {gap8:.2f} points.")
-        lines.append("Single-seed result: differences of about 1 point may be within run-to-run noise.")
+
+        # How far each rank is below r = 64 (negative = above r = 64), so borderline cases are visible.
+        gaps = ", ".join(f"r={g['config']['rank']}: {acc64 - pct(g['test_acc']):.2f}" for g in lora_runs)
+        lines.append(f"r = 64 minus each rank, in points: {gaps}.")
+
+        # Uncertainty of a single accuracy number from having a finite test set: the standard error of a
+        # proportion, sqrt(p * (1 - p) / n), with p = accuracy and n = number of test images.
+        p, n = acc64 / 100, TEST_SET_SIZE
+        std_err = 100 * math.sqrt(p * (1 - p) / n)
+        lines.append(f"Single seed (0). Test-set sampling error of one accuracy number is about +/-{std_err:.1f} "
+                     f"points (sqrt(p(1-p)/n), n = {n:,}), so gaps smaller than that are not clearly real.")
 
     (RESULTS_DIR / "results.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
