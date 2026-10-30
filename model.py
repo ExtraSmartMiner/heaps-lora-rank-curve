@@ -23,6 +23,13 @@ THE THREE METHODS (what is allowed to change during training)
 WHERE 36,864 * r COMES FROM
     LoRA on a 768x768 matrix adds A (r x 768) and B (768 x r) = 2 * 768 * r = 1,536 * r parameters.
     2 matrices per block (query, value) * 12 blocks = 24 matrices -> 24 * 1,536 * r = 36,864 * r.
+
+LoRA ON ALL LINEAR LAYERS (targets = "all", only for the placement ablation)
+    A layer with n_in inputs and n_out outputs gets A (r x n_in) and B (n_out x r) = r * (n_in + n_out).
+      query, key, value, output: 768 -> 768, each  r * 1,536
+      fc1: 768 -> 3072 and fc2: 3072 -> 768, each  r * 3,840
+    per block: 4 * 1,536 r + 2 * 3,840 r = 13,824 r;  12 blocks -> 165,888 * r
+    r = 8: 76,900 + 165,888 * 8 = 1,404,004 trainable  (close to q+v at r = 32: 1,256,548)
 =====================================================================================================
 """
 from peft import LoraConfig, get_peft_model
@@ -52,8 +59,10 @@ def load_pretrained_vit():
 # =====================================================================================================
 # 2. BUILD THE MODEL FOR ONE METHOD
 # =====================================================================================================
-def build_model(method, rank=None):
+def build_model(method, rank=None, targets=config.DEFAULT_LORA_TARGETS):
     """Return the model for `method` ("head", "lora" or "full"), with the right weights frozen.
+
+    `targets` (LoRA only) names a set of layers in config.LORA_TARGET_SETS: "qv" or "all".
 
     "Frozen" = requires_grad is False: no gradient is computed for that weight and the optimizer
     never changes it.
@@ -76,14 +85,14 @@ def build_model(method, rank=None):
         lora_config = LoraConfig(
             r=rank,                                # rank of the update B A (the variable we sweep)
             lora_alpha=config.LORA_ALPHA,          # the update is scaled by alpha / r
-            target_modules=config.LORA_TARGETS,    # which layers get adapters: q_proj and v_proj
+            target_modules=config.LORA_TARGET_SETS[targets],   # which layers get adapters
             lora_dropout=config.LORA_DROPOUT,
             bias="none",                           # biases stay frozen
             modules_to_save=["classifier"],        # the new classifier must also train (it starts random)
         )
         # get_peft_model (from the PEFT library) does three things:
         #   1. freezes every original weight of the model,
-        #   2. wraps each q_proj / v_proj layer so its output becomes  W0 x + (alpha / r) * B(A(x)),
+        #   2. wraps each target layer (e.g. q_proj, v_proj) so its output becomes  W0 x + (alpha / r) * B(A(x)),
         #      with A initialized randomly (Kaiming-uniform) and B initialized to ZERO, so that
         #      B A = 0 and the model starts out computing exactly what the pretrained model computes,
         #   3. keeps a trainable copy of the classifier (modules_to_save).

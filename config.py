@@ -71,8 +71,17 @@ NUM_WORKERS = 6       # background processes that load + augment images while th
 #   A is r x 768 (random init), B is 768 x r (zero init, so training starts exactly at the pretrained model).
 LORA_ALPHA = 16                      # fixed for every rank, as in the LoRA paper (alpha / r scales the update)
 LORA_DROPOUT = 0.0                   # no dropout on the LoRA path (the base ViT also uses 0 dropout)
-LORA_TARGETS = ["q_proj", "v_proj"]  # the query and value projections in all 12 attention blocks
-                                     # (the LoRA paper's default placement). Layer names as of transformers 5.x.
+# Which layers get LoRA adapters, by name (layer names as of transformers 5.x). PEFT matches a name
+# against the end of every layer's full name, e.g. "q_proj" matches "vit.layers.3.attention.q_proj".
+LORA_TARGET_SETS = {
+    # query + value projections in all 12 attention blocks (the LoRA paper's default placement).
+    # Used for the whole rank sweep.
+    "qv": ["q_proj", "v_proj"],
+    # every linear layer inside the 12 blocks: query, key, value, attention output, and the MLP's two
+    # layers (fc1: 768 -> 3072, fc2: 3072 -> 768). Used only for the placement ablation.
+    "all": ["q_proj", "k_proj", "v_proj", "o_proj", "fc1", "fc2"],
+}
+DEFAULT_LORA_TARGETS = "qv"          # every run uses query + value unless --targets says otherwise
 RANKS = [1, 2, 4, 8, 16, 32, 64]     # THE MAIN EXPERIMENT: the rank sweep
 TUNING_RANK = 8                      # LoRA's learning rate is tuned at r = 8, then reused for every rank,
                                      # so rank is the only thing that changes across the sweep
