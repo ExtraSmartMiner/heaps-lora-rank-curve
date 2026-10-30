@@ -20,6 +20,7 @@ HOW THE TEST SPLIT IS PROTECTED
 
 EXAMPLES
     python train.py --method lora --rank 8 --lr 3e-3                 # one LoRA run, validation only
+    python train.py --method lora --rank 8 --lr 3e-3 --targets all   # LoRA on every linear layer
     python train.py --method full --lr 1e-4 --test --out_dir runs/final
     python train.py --method head --lr 1e-2 --epochs 1 --subset 300  # tiny quick check
 =====================================================================================================
@@ -56,6 +57,8 @@ def parse_args():
                         help="head = linear probe, lora = LoRA adapters, full = full fine-tuning")
     parser.add_argument("--lr", type=float, required=True, help="peak learning rate")
     parser.add_argument("--rank", type=int, default=None, help="LoRA rank r (required for --method lora)")
+    parser.add_argument("--targets", choices=list(config.LORA_TARGET_SETS), default=config.DEFAULT_LORA_TARGETS,
+                        help="LoRA only: qv = query + value layers, all = every linear layer in the blocks")
     parser.add_argument("--epochs", type=int, default=config.EPOCHS)
     parser.add_argument("--batch_size", type=int, default=config.BATCH_SIZE)
     parser.add_argument("--seed", type=int, default=config.SEED)
@@ -71,17 +74,25 @@ def parse_args():
     if args.method == "lora" and args.rank is None:
         parser.error("--method lora needs --rank")
     if args.method != "lora":
-        args.rank = None   # rank only means something for LoRA
+        args.rank = None      # rank and targets only mean something for LoRA
+        args.targets = None
     return args
 
 
-def run_name(method, lr, rank=None):
-    """File name for a run's log, e.g. "lora_r8_lr0.003" or "full_lr0.0001".
+def run_name(method, lr, rank=None, targets=config.DEFAULT_LORA_TARGETS):
+    """File name for a run's log, e.g. "lora_r8_lr0.003", "lora_all_r8_lr0.003" or "full_lr0.0001".
 
     The name is fully determined by the settings, so run_experiments.py can tell whether a run
     has already been done (and skip it) just by checking if the file exists.
+    Query + value runs keep the name they had before --targets existed ("lora_r8_..."), so the
+    rank sweep's existing logs are still found; other target sets get their name added.
     """
-    model_part = f"lora_r{rank}" if method == "lora" else method
+    if method != "lora":
+        model_part = method
+    elif targets == "qv":
+        model_part = f"lora_r{rank}"
+    else:
+        model_part = f"lora_{targets}_r{rank}"
     return f"{model_part}_lr{lr:g}"
 
 
@@ -235,7 +246,7 @@ def environment_info(device):
 # =====================================================================================================
 def main():
     args = parse_args()
-    name = run_name(args.method, args.lr, args.rank)
+    name = run_name(args.method, args.lr, args.rank, args.targets)
     print(f"=== {name} | seed {args.seed} | {'TRAIN + VAL + TEST' if args.test else 'TRAIN + VAL'} ===")
 
     # ---- Setup: seeds, device, data, model -----------------------------------------------------------
@@ -245,7 +256,7 @@ def main():
     train_loader = make_loader("train", args.batch_size, args.num_workers, args.seed, args.subset, args.data_dir)
     val_loader = make_loader("val", args.batch_size, args.num_workers, args.seed, args.subset, args.data_dir)
 
-    model = build_model(args.method, args.rank).to(device)
+    model = build_model(args.method, args.rank, args.targets).to(device)
     trainable, total = count_parameters(model)
     print(f"trainable parameters: {trainable:,} of {total:,} ({100 * trainable / total:.2f}%)")
 
@@ -308,6 +319,8 @@ def main():
         "started": started,
         "finished": datetime.now().isoformat(timespec="seconds"),
         "config": vars(args),
+        # the exact layer names behind --targets, so the log still says which layers had LoRA if config.py changes
+        "lora_target_modules": config.LORA_TARGET_SETS[args.targets] if args.method == "lora" else None,
         "environment": environment_info(device),
         "trainable_params": trainable,
         "total_params": total,
