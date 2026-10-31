@@ -46,9 +46,13 @@ FINAL_DIR = Path(config.RUNS_DIR) / "final"
 # =====================================================================================================
 # 1. HELPERS  --  launch one training run; read results back from the logs
 # =====================================================================================================
-def run_training(method, lr, out_dir, rank=None, test=False, extra_args=(), skip_existing=True):
-    """Run `python train.py` once with these settings (unless its log already exists)."""
-    log_path = out_dir / f"{run_name(method, lr, rank)}.json"
+def run_training(method, lr, out_dir, rank=None, targets=config.DEFAULT_LORA_TARGETS, test=False,
+                 extra_args=(), skip_existing=True):
+    """Run `python train.py` once with these settings (unless its log already exists).
+
+    `targets` (LoRA only): which layers get adapters, "qv" or "all" (see config.LORA_TARGET_SETS).
+    """
+    log_path = out_dir / f"{run_name(method, lr, rank, targets)}.json"
     if skip_existing and log_path.exists():
         print(f"skip (already done): {log_path}")
         return log_path
@@ -56,6 +60,8 @@ def run_training(method, lr, out_dir, rank=None, test=False, extra_args=(), skip
     command = [sys.executable, "train.py", "--method", method, "--lr", str(lr), "--out_dir", str(out_dir)]
     if rank is not None:
         command += ["--rank", str(rank)]
+    if method == "lora":
+        command += ["--targets", targets]
     if test:
         command += ["--test"]
     command += list(extra_args)
