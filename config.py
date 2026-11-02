@@ -86,6 +86,16 @@ RANKS = [1, 2, 4, 8, 16, 32, 64]     # THE MAIN EXPERIMENT: the rank sweep
 TUNING_RANK = 8                      # LoRA's learning rate is tuned at r = 8, then reused for every rank,
                                      # so rank is the only thing that changes across the sweep
 
+# PLACEMENT ABLATION: does it matter WHERE the adapters go, at about the same parameter budget?
+#   all linear layers at r = 8 -> 1,404,004 trainable params
+#   query + value     at r = 32 -> 1,256,548 trainable params (already run in the rank sweep)
+# Learning rate: the ablation reuses the LoRA rate tuned on query + value at r = 8 (3e-3), the same
+# rule as the rank sweep. Re-tuning it for all-linear would change two things at once (placement AND
+# learning rate), so a difference could not be pinned on placement. Limitation: all-linear might prefer
+# a slightly different rate, so if anything this comparison slightly favors query + value.
+ABLATION_TARGETS = "all"
+ABLATION_RANK = 8
+
 
 # =====================================================================================================
 # 5. LEARNING-RATE GRIDS  --  chosen on the VALIDATION split only (the test split is never used for this)
@@ -120,7 +130,7 @@ SMOKE_EPOCHS = 1
 # =====================================================================================================
 # 7. OUTPUTS AND ANALYSIS
 # =====================================================================================================
-RUNS_DIR = "runs"           # one JSON log per training run: runs/smoke/, runs/grid/, runs/final/
+RUNS_DIR = "runs"           # one JSON log per training run: runs/smoke/, runs/grid/, runs/final/, runs/ablation/
 RESULTS_DIR = "results"     # tables and the plot written by summarize.py
 
 # "Flatten point" = the smallest rank whose test accuracy is within this many percentage points

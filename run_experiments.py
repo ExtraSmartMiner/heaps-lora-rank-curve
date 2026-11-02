@@ -15,13 +15,18 @@ STAGES
               head-only, full fine-tuning, and LoRA at r = 1, 2, 4, 8, 16, 32, 64.   -> runs/final/
             Every LoRA rank reuses the learning rate found at r = 8, so rank is the only change.
 
-    all   : grid, then final, then summarize.py (tables + plot). THE HEADLINE RESULT, one command.
-            ~2.5 hours on one RTX 3080.
+    ablation : the placement ablation: LoRA on ALL linear layers at r = 8 (about the same number of
+            trainable parameters as query + value at r = 32 from the final stage), with the same
+            reused LoRA learning rate, evaluated on the TEST split once.             -> runs/ablation/
+
+    all   : grid, then final, then ablation, then summarize.py (tables + plot). THE HEADLINE RESULT,
+            one command. ~2.5 hours on one RTX 3080.
 
 RUN
     python run_experiments.py smoke
     python run_experiments.py grid
     python run_experiments.py final
+    python run_experiments.py ablation
     python run_experiments.py all
 
 Every training run is a separate `python train.py ...` process (so each starts with a clean GPU).
@@ -41,6 +46,7 @@ from train import run_name
 SMOKE_DIR = Path(config.RUNS_DIR) / "smoke"
 GRID_DIR = Path(config.RUNS_DIR) / "grid"
 FINAL_DIR = Path(config.RUNS_DIR) / "final"
+ABLATION_DIR = Path(config.RUNS_DIR) / "ablation"   # kept apart from final/, which summarize.py reads as the rank sweep
 
 
 # =====================================================================================================
@@ -161,21 +167,39 @@ def stage_final():
 
 
 # =====================================================================================================
-# 5. STAGE: ALL (the headline result in one command)
+# 5. STAGE: PLACEMENT ABLATION (evaluated on test once)
+# =====================================================================================================
+def stage_ablation():
+    """LoRA on all linear layers at r = 8, compared with the final stage's query + value at r = 32.
+
+    The two have about the same number of trainable parameters, so the comparison isolates WHERE
+    the adapters go. The learning rate is the same one the rank sweep reuses (see config.py).
+    """
+    lora_lr = best_lr_on_validation("lora")[0]   # tuned on query + value at r = 8, validation only
+    print(f"ablation: LoRA on {config.ABLATION_TARGETS!r} layers at r = {config.ABLATION_RANK}, "
+          f"learning rate {lora_lr:g} (reused from the grid)")
+    run_training("lora", lora_lr, ABLATION_DIR, rank=config.ABLATION_RANK,
+                 targets=config.ABLATION_TARGETS, test=True)
+
+
+# =====================================================================================================
+# 6. STAGE: ALL (the headline result in one command)
 # =====================================================================================================
 def stage_all():
     import summarize   # imported here so the other stages do not need matplotlib
     stage_grid()
     stage_final()
+    stage_ablation()
     summarize.main()
 
 
 # =====================================================================================================
-# 6. COMMAND LINE
+# 7. COMMAND LINE
 # =====================================================================================================
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run the project's experiments.")
-    parser.add_argument("stage", choices=["smoke", "grid", "final", "all"])
+    parser.add_argument("stage", choices=["smoke", "grid", "final", "ablation", "all"])
     stage = parser.parse_args().stage
 
-    {"smoke": stage_smoke, "grid": stage_grid, "final": stage_final, "all": stage_all}[stage]()
+    {"smoke": stage_smoke, "grid": stage_grid, "final": stage_final, "ablation": stage_ablation,
+     "all": stage_all}[stage]()
