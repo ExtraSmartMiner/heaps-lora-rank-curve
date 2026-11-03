@@ -95,6 +95,7 @@ TUNING_RANK = 8                      # LoRA's learning rate is tuned at r = 8, t
 # a slightly different rate, so if anything this comparison slightly favors query + value.
 ABLATION_TARGETS = "all"
 ABLATION_RANK = 8
+ABLATION_MATCHED_QV_RANK = 32        # the query + value run it is compared with (about the same param count)
 
 
 # =====================================================================================================
