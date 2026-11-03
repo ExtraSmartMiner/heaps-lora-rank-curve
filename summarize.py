@@ -13,7 +13,8 @@ WHAT IT WRITES
                             log file each number came from) + the flatten point + the hypothesis check
     results/ablation.md     the placement ablation: all linear layers at r = 8 vs. query + value at
                             r = 32 (about the same parameter count), the gap, and how noisy that gap is
-    results/rank_curve.png  the main figure: test accuracy vs. trainable parameters (log scale)
+    results/rank_curve.png  the main figure: test accuracy vs. trainable parameters (log scale),
+                            with the ablation run as its own marker
 
 DEFINITIONS (from the proposal)
     flatten point = the smallest LoRA rank whose test accuracy is within 2 percentage points of r = 64
@@ -258,7 +259,7 @@ def write_ablation_table(ablation_logs, final_logs):
 # Colors (validated, colorblind-safe categorical palette; the first three slots) and chart ink.
 SURFACE, TEXT, TEXT_2, MUTED = "#fcfcfb", "#0b0b0b", "#52514e", "#898781"
 GRIDLINE, AXIS = "#e1e0d9", "#c3c2b7"
-BLUE, ORANGE, AQUA = "#2a78d6", "#eb6834", "#1baf7a"
+BLUE, ORANGE, AQUA, YELLOW = "#2a78d6", "#eb6834", "#1baf7a", "#eda100"   # slots 1-4
 
 
 def human_count(x, _pos=None):
@@ -270,7 +271,7 @@ def human_count(x, _pos=None):
     return f"{x:g}"
 
 
-def plot_rank_curve(final_logs, analysis):
+def plot_rank_curve(final_logs, analysis, ablation_logs=()):
     fig, ax = plt.subplots(figsize=(8, 4.8), dpi=200)
     fig.patch.set_facecolor(SURFACE)
     ax.set_facecolor(SURFACE)
@@ -298,6 +299,16 @@ def plot_rank_curve(final_logs, analysis):
                            edgecolors=SURFACE, linewidths=1.5, label=METHOD_LABEL[method], zorder=4)
                 ax.annotate(f"{y:.1f}%", (x, y), textcoords="offset points", xytext=(dx, 0),
                             ha="left" if dx > 0 else "right", va="center", fontsize=8, color=TEXT_2)
+
+    # ---- Placement ablation: one point, its own marker shape, NOT joined to the query + value line ----
+    # (it is a different placement, not another rank on the same curve). Label above, clear of the curve.
+    al = find_lora_run(ablation_logs, config.ABLATION_TARGETS, config.ABLATION_RANK)
+    if al is not None:
+        x, y = al["trainable_params"], pct(al["test_acc"])
+        ax.scatter(x, y, color=YELLOW, marker="^", s=75, edgecolors=SURFACE, linewidths=1.5,
+                   label=f"LoRA ({TARGETS_LABEL[config.ABLATION_TARGETS]}), r = {config.ABLATION_RANK}", zorder=4)
+        ax.annotate(f"all linear, r={config.ABLATION_RANK}: {y:.1f}%", (x, y), textcoords="offset points",
+                    xytext=(0, 8), ha="center", va="bottom", fontsize=8, color=TEXT_2)
 
     # ---- Flatten threshold: 2 points below r = 64 ------------------------------------------------------
     if analysis:
@@ -347,14 +358,14 @@ def main():
         print(f"no grid runs in {GRID_DIR} yet")
 
     final_logs = load_logs(FINAL_DIR)
+    ablation_logs = load_logs(ABLATION_DIR)
     if final_logs:
         print()
         analysis = write_results_table(final_logs)
-        plot_rank_curve(final_logs, analysis)
+        plot_rank_curve(final_logs, analysis, ablation_logs)
     else:
         print(f"no final runs in {FINAL_DIR} yet")
 
-    ablation_logs = load_logs(ABLATION_DIR)
     if ablation_logs:
         print()
         write_ablation_table(ablation_logs, final_logs)
