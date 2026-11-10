@@ -45,7 +45,7 @@ def style_axes(ax):
     """Recessive grid and axes, same look as rank_curve.png."""
     ax.set_facecolor(SURFACE)
     ax.grid(True, color=GRIDLINE, linewidth=0.6, zorder=0)
-    ax.tick_params(colors=MUTED, labelcolor=TEXT_2, labelsize=8)
+    ax.tick_params(colors=MUTED, labelcolor=TEXT_2, labelsize=11)
     for side in ["top", "right"]:
         ax.spines[side].set_visible(False)
     for side in ["left", "bottom"]:
@@ -64,7 +64,8 @@ def plot_lr_curves(grid_logs):
         print(f"no LoRA r = {config.TUNING_RANK} grid runs in {GRID_DIR} yet")
         return
 
-    fig, ax = plt.subplots(figsize=(8, 4.8), dpi=200)
+    # Sized for a 16:9 slide, with large fonts (same size as rank_curve.png).
+    fig, ax = plt.subplots(figsize=(10, 5.6), dpi=200)
     fig.patch.set_facecolor(SURFACE)
     style_axes(ax)
 
@@ -92,10 +93,10 @@ def plot_lr_curves(grid_logs):
         elif g is top_run:
             offset, ha, va = (0, 9), "right", "bottom"
         else:
-            offset, ha, va = (0, -10), "center", "top"
+            offset, ha, va = (0, -22), "center", "top"
         ax.annotate(f"lr = {lr:g}: best {best_acc:.1f}% (epoch {g['best_epoch']})",
                     (g["best_epoch"], best_acc), textcoords="offset points", xytext=offset,
-                    ha=ha, va=va, fontsize=8, color=TEXT_2, arrowprops=arrow)
+                    ha=ha, va=va, fontsize=11, color=TEXT_2, arrowprops=arrow)
 
     # Chance level: a model that guesses uniformly over 100 classes. Named in the legend, because the
     # collapsed run sits right on top of this line and a text label there would be unreadable.
@@ -106,13 +107,13 @@ def plot_lr_curves(grid_logs):
     ax.set_xticks(range(1, len(runs[0]["epochs"]) + 1))
     ax.set_ylim(0, 75)
     ax.margins(x=0.03, y=0.08)
-    ax.set_xlabel("Epoch", color=TEXT_2)
-    ax.set_ylabel("Validation accuracy (%)", color=TEXT_2)
+    ax.set_xlabel("Epoch", color=TEXT_2, fontsize=13)
+    ax.set_ylabel("Validation accuracy (%)", color=TEXT_2, fontsize=13)
     ax.set_title(f"LoRA (query + value, r = {config.TUNING_RANK}): validation accuracy per epoch "
-                 "at three learning rates", color=TEXT, fontsize=11, loc="left", pad=22)
+                 "at three learning rates", color=TEXT, fontsize=14, loc="left", pad=28)
     ax.text(0, 1.02, "Validation split only, single seed (0). Circle = best epoch, the checkpoint that is kept.",
-            transform=ax.transAxes, fontsize=8.5, color=TEXT_2)
-    ax.legend(frameon=False, fontsize=8.5, loc="center right", labelcolor=TEXT)
+            transform=ax.transAxes, fontsize=11, color=TEXT_2)
+    ax.legend(frameon=False, fontsize=11, loc="center right", labelcolor=TEXT)
 
     fig.tight_layout()
     out = RESULTS_DIR / "lr_curves.png"
@@ -145,7 +146,7 @@ def plot_train_val_gap(final_logs):
         return
 
     # Small multiples: same axes in every panel, so the gaps can be compared by eye.
-    fig, axes = plt.subplots(2, 2, figsize=(9, 6.6), dpi=200, sharex=True, sharey=True)
+    fig, axes = plt.subplots(2, 2, figsize=(10, 6.6), dpi=200, sharex=True, sharey=True)
     fig.patch.set_facecolor(SURFACE)
 
     for ax, (title, g) in zip(axes.flat, panels):
@@ -167,27 +168,27 @@ def plot_train_val_gap(final_logs):
                    linewidths=1.5, zorder=5)
         ax.annotate(f"gap {tr_b - va_b:.1f} pts\n(epoch {b})", (b, (tr_b + va_b) / 2),
                     textcoords="offset points", xytext=(-6, 0), ha="right", va="center",
-                    fontsize=8, color=TEXT_2)
+                    fontsize=11, color=TEXT_2)
 
         ax.set_title(f"{title}  ({g['trainable_params']:,} trainable params)", color=TEXT,
-                     fontsize=9.5, loc="left")
+                     fontsize=12, loc="left")
         ax.set_ylim(0, 100)
         ax.set_xticks([1, 5, 10, 15, 20])
 
     for ax in axes[-1, :]:
-        ax.set_xlabel("Epoch", color=TEXT_2)
+        ax.set_xlabel("Epoch", color=TEXT_2, fontsize=12)
     for ax in axes[:, 0]:
-        ax.set_ylabel("Accuracy (%)", color=TEXT_2)
+        ax.set_ylabel("Accuracy (%)", color=TEXT_2, fontsize=12)
 
     fig.suptitle("Train vs. validation accuracy per epoch: how much each run overfits 3,334 training images",
-                 color=TEXT, fontsize=11, x=0.01, ha="left")
+                 color=TEXT, fontsize=14, x=0.01, ha="left")
     fig.text(0.01, 0.925, "Final runs, single seed (0). Train accuracy is measured during each epoch on "
-             "augmented images. Line at the best epoch = the kept checkpoint.",
-             fontsize=8.5, color=TEXT_2, ha="left")
+             "augmented images.\nLine at the best epoch = the kept checkpoint.",
+             fontsize=11, color=TEXT_2, ha="left", va="top", linespacing=1.4)
     handles, labels = axes.flat[0].get_legend_handles_labels()
-    fig.legend(handles, labels, frameon=False, fontsize=8.5, loc="lower center", ncol=2, labelcolor=TEXT)
+    fig.legend(handles, labels, frameon=False, fontsize=11, loc="lower center", ncol=2, labelcolor=TEXT)
 
-    fig.tight_layout(rect=(0, 0.04, 1, 0.935))
+    fig.tight_layout(rect=(0, 0.05, 1, 0.89))
     out = RESULTS_DIR / "train_val_gap.png"
     fig.savefig(out, facecolor=SURFACE)
     plt.close(fig)

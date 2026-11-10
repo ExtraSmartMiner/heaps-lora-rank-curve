@@ -14,7 +14,8 @@ WHAT IT WRITES
     results/ablation.md     the placement ablation: all linear layers at r = 8 vs. query + value at
                             r = 32 (about the same parameter count), the gap, and how noisy that gap is
     results/rank_curve.png  the main figure: test accuracy vs. trainable parameters (log scale),
-                            with the ablation run as its own marker
+                            with the ablation run as its own marker, the two baselines as horizontal
+                            lines, and +/-1 standard-error bars (large fonts, so it also works on a slide)
 
 DEFINITIONS (from the proposal)
     flatten point = the smallest LoRA rank whose test accuracy is within 2 percentage points of r = 64
@@ -272,43 +273,59 @@ def human_count(x, _pos=None):
 
 
 def plot_rank_curve(final_logs, analysis, ablation_logs=()):
-    fig, ax = plt.subplots(figsize=(8, 4.8), dpi=200)
+    # Sized for a 16:9 slide: large fonts so the figure is readable from the back of a classroom.
+    fig, ax = plt.subplots(figsize=(10, 5.6), dpi=200)
     fig.patch.set_facecolor(SURFACE)
     ax.set_facecolor(SURFACE)
+
+    # Error bars on every test accuracy: +/-1 standard error from the finite test set (std_err_pts,
+    # about +/-0.8 points). Drawn thin and behind the markers, in the same color as their point.
+    def error_bar(x, y, color):
+        ax.errorbar(x, y, yerr=std_err_pts(y), fmt="none", ecolor=color, elinewidth=1.5, capsize=4, zorder=2)
 
     # ---- LoRA: one line through the ranks, each point labeled with its rank ---------------------------
     lora = sorted((g for g in final_logs if g["config"]["method"] == "lora"), key=lambda g: g["config"]["rank"])
     if lora:
         xs = [g["trainable_params"] for g in lora]
         ys = [pct(g["test_acc"]) for g in lora]
-        ax.plot(xs, ys, color=BLUE, linewidth=2, marker="o", markersize=7,
+        ax.plot(xs, ys, color=BLUE, linewidth=2, marker="o", markersize=8,
                 markeredgecolor=SURFACE, markeredgewidth=1.5, label=f"{METHOD_LABEL['lora']}, r = 1 ... 64", zorder=3)
         for g, x, y in zip(lora, xs, ys):
+            error_bar(x, y, BLUE)
             # Label above-left of each point: the curve rises to the right, so this stays clear of the line.
-            ax.annotate(f"r={g['config']['rank']}", (x, y), textcoords="offset points", xytext=(-5, 6),
-                        ha="right", fontsize=8, color=TEXT_2)
+            # The first point has no line to its left, so its label goes straight left (clear of r=2's label).
+            first = g is lora[0]
+            ax.annotate(f"r={g['config']['rank']}", (x, y), textcoords="offset points",
+                        xytext=(-10, 0) if first else (-6, 7), va="center" if first else "baseline",
+                        ha="right", fontsize=11, color=TEXT_2)
 
-    # ---- The two baselines: one point each, different marker shapes (not color alone) -----------------
-    # (method, color, marker, label offset): head-only sits at the far left -> label to its right;
-    # full fine-tuning sits at the far right -> label to its left.
-    for method, color, marker, dx in [("head", ORANGE, "s", 9), ("full", AQUA, "D", -9)]:
+    # ---- The two baselines: a point at their real parameter count + a dotted horizontal line across ----
+    # the whole plot, so every LoRA point can be compared with them by eye. Different marker shapes
+    # (not color alone). Head-only sits at the far left -> label to its right; full fine-tuning sits at
+    # the far right -> label to its left.
+    for method, color, marker, dx, name in [("head", ORANGE, "s", 10, "head-only"),
+                                            ("full", AQUA, "D", -10, "full fine-tuning")]:
         for g in final_logs:
             if g["config"]["method"] == method:
                 x, y = g["trainable_params"], pct(g["test_acc"])
-                ax.scatter(x, y, color=color, marker=marker, s=60,
+                ax.axhline(y, color=color, linewidth=1.5, linestyle=":", zorder=1)
+                error_bar(x, y, color)
+                ax.scatter(x, y, color=color, marker=marker, s=80,
                            edgecolors=SURFACE, linewidths=1.5, label=METHOD_LABEL[method], zorder=4)
-                ax.annotate(f"{y:.1f}%", (x, y), textcoords="offset points", xytext=(dx, 0),
-                            ha="left" if dx > 0 else "right", va="center", fontsize=8, color=TEXT_2)
+                ax.annotate(f"{name}: {y:.1f}%", (x, y), textcoords="offset points", xytext=(dx, 9),
+                            ha="left" if dx > 0 else "right", va="bottom", fontsize=11, color=TEXT_2)
 
     # ---- Placement ablation: one point, its own marker shape, NOT joined to the query + value line ----
-    # (it is a different placement, not another rank on the same curve). Label above, clear of the curve.
+    # (it is a different placement, not another rank on the same curve). Label to its right, between the
+    # curve and the full fine-tuning line.
     al = find_lora_run(ablation_logs, config.ABLATION_TARGETS, config.ABLATION_RANK)
     if al is not None:
         x, y = al["trainable_params"], pct(al["test_acc"])
-        ax.scatter(x, y, color=YELLOW, marker="^", s=75, edgecolors=SURFACE, linewidths=1.5,
+        error_bar(x, y, YELLOW)
+        ax.scatter(x, y, color=YELLOW, marker="^", s=95, edgecolors=SURFACE, linewidths=1.5,
                    label=f"LoRA ({TARGETS_LABEL[config.ABLATION_TARGETS]}), r = {config.ABLATION_RANK}", zorder=4)
-        ax.annotate(f"all linear, r={config.ABLATION_RANK}: {y:.1f}%", (x, y), textcoords="offset points",
-                    xytext=(0, 8), ha="center", va="bottom", fontsize=8, color=TEXT_2)
+        ax.annotate(f"all linear layers, r={config.ABLATION_RANK}: {y:.1f}%", (x, y), textcoords="offset points",
+                    xytext=(10, 0), ha="left", va="center", fontsize=11, color=TEXT_2)
 
     # ---- Flatten threshold: 2 points below r = 64 ------------------------------------------------------
     if analysis:
@@ -317,26 +334,27 @@ def plot_rank_curve(final_logs, analysis, ablation_logs=()):
         ax.axhline(threshold, color=MUTED, linewidth=1, linestyle="--", zorder=1)
         ax.annotate(f"r = 64 minus {config.FLATTEN_TOLERANCE_PTS:g} pts (flatten point: r = {flatten_rank})",
                     (0.99, threshold), xycoords=("axes fraction", "data"), textcoords="offset points",
-                    xytext=(0, -4), ha="right", va="top", fontsize=8, color=MUTED)
+                    xytext=(0, -5), ha="right", va="top", fontsize=11, color=MUTED)
 
     # ---- Axes, labels, styling -------------------------------------------------------------------------
     ax.set_xscale("log")
     ax.xaxis.set_major_formatter(FuncFormatter(human_count))
     ax.margins(x=0.06, y=0.12)   # breathing room so no point or label touches the frame
-    ax.set_xlabel("Trainable parameters (log scale)", color=TEXT_2)
-    ax.set_ylabel("Test accuracy (%)", color=TEXT_2)
+    ax.set_xlabel("Trainable parameters (log scale)", color=TEXT_2, fontsize=13)
+    ax.set_ylabel("Test accuracy (%)", color=TEXT_2, fontsize=13)
     ax.set_title("Test accuracy vs. trainable parameters: ViT-B/16 on FGVC-Aircraft (100 classes)",
-                 color=TEXT, fontsize=11, loc="left", pad=22)
-    ax.text(0, 1.02, "Single seed (0). Learning rate tuned on validation per method; "
-                     "LoRA reuses the rate tuned at r = 8.",
-            transform=ax.transAxes, fontsize=8.5, color=TEXT_2)
+                 color=TEXT, fontsize=14, loc="left", pad=44)
+    ax.text(0, 1.025, "Single seed (0). Learning rate tuned on validation per method; LoRA reuses the rate tuned at "
+                      "r = 8.\nError bars: ±1 standard error from the 3,333 test images (about ±0.8 points).",
+            transform=ax.transAxes, fontsize=11, color=TEXT_2, va="bottom", linespacing=1.4)
     ax.grid(True, which="major", color=GRIDLINE, linewidth=0.6, zorder=0)
-    ax.tick_params(colors=MUTED, labelcolor=TEXT_2, labelsize=8)
+    ax.tick_params(colors=MUTED, labelcolor=TEXT_2, labelsize=11)
     for side in ["top", "right"]:
         ax.spines[side].set_visible(False)
     for side in ["left", "bottom"]:
         ax.spines[side].set_color(AXIS)
-    ax.legend(frameon=False, fontsize=8.5, loc="lower right", labelcolor=TEXT)
+    # Center right: the empty area between the threshold line and the head-only line.
+    ax.legend(frameon=False, fontsize=11, loc="center right", labelcolor=TEXT)
 
     fig.tight_layout()
     out = RESULTS_DIR / "rank_curve.png"
