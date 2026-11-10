@@ -20,7 +20,7 @@ STAGES
             reused LoRA learning rate, evaluated on the TEST split once.             -> runs/ablation/
 
     all   : grid, then final, then ablation, then summarize.py (tables + plot). THE HEADLINE RESULT,
-            one command. ~2.5 hours on one RTX 3080.
+            one command. 20 training runs, ~3 hours on one RTX 3080.
 
 RUN
     python run_experiments.py smoke
