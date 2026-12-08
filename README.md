@@ -76,11 +76,25 @@ python download_data.py               # FGVC-Aircraft, ~2.75 GB, from the offici
 python run_experiments.py smoke       # SMOKE TEST: 300 images, 1 epoch, head-only + LoRA r=8
                                       #   (~1 min on an RTX 3080; ~5 min on a CPU only, i7-8700K, float32)
 python run_experiments.py all         # HEADLINE RESULT: LR grid -> final runs -> ablation -> tables + plot
-                                      #   (20 training runs, ~3 h on the GPU)
+                                      #   (20 training runs, ~3 h on the GPU; see "Retraining from scratch" below)
 ```
+
+**No NVIDIA GPU or a Mac?** The `+cu130` builds in `requirements.txt` exist for Windows and Linux (they also run on
+a CPU), but not for macOS. On a Mac, install the same versions from PyPI instead:
+`pip install torch==2.14.1 torchvision==0.29.1 transformers==5.18.0 peft==0.21.2 numpy==2.5.2 pillow==12.3.0 matplotlib==3.11.2`.
+Without a GPU the code runs in float32 on the CPU automatically; the smoke test is the part that is practical there.
 
 `run_experiments.py all` is the same as running `grid`, then `final`, then `ablation`, then `python summarize.py`.
 Runs whose log already exists in `runs/` are skipped, so an interrupted run can simply be restarted.
+
+**Retraining from scratch on a fresh clone:** the 20 run logs behind the results are committed in `runs/`, so
+`python run_experiments.py all` on a fresh clone skips every run and only rebuilds the tables. To redo the training,
+move the committed logs aside first, then compare the new `results/` with the old logs:
+
+```bash
+mv runs runs_committed                # keep the original logs for comparison
+python run_experiments.py all         # retrains all 20 runs (~3 h on an RTX 3080), writes runs/ and results/
+```
 
 Every table and figure can be regenerated from the committed run logs, with no training:
 
