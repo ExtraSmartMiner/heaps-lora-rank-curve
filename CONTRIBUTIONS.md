@@ -36,6 +36,6 @@ The training and evaluation code in this repository was written for this project
 ## AI tool declaration
 
 I used Claude Code (Claude Opus 5.5) to help write, comment and debug the code in this repository, run the
-experiments, and draft the documentation (README, this file, `results/failure_analysis.md`) and the presentation
-slides. I made the final choices of question, design and baselines (in my proposal), and every reported number comes
+experiments, and draft the documentation (README, this file, `results/failure_analysis.md`), the presentation
+slides and the final report. I made the final choices of question, design and baselines (in my proposal), and every reported number comes
 from the code and the run logs in this repository.
