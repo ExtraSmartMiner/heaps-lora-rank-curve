@@ -65,19 +65,24 @@ full fine-tuning, and overfitting. Both figures are made from the per-epoch run 
 |---|---|
 | ![Validation accuracy per epoch at three learning rates](results/lr_curves.png) | ![Train vs validation accuracy per epoch](results/train_val_gap.png) |
 
-## Quick start
+## How to run
 
-Tested with Python 3.13 on Windows 11 with an NVIDIA RTX 3080 (10 GB).
+Tested with Python 3.13 on Windows 11 with an NVIDIA RTX 3080 (10 GB). The smoke test is the quick check. The data
+download is a one-time setup step, and retraining every run takes about 3 hours.
 
 ```bash
 python -m venv .venv                  # then activate it
 pip install -r requirements.txt       # pinned versions (CUDA 13.0 builds of PyTorch)
-python download_data.py               # FGVC-Aircraft, ~2.75 GB, from the official Oxford site -> data/
+python download_data.py               # one time: FGVC-Aircraft, 2.75 GB, from the official Oxford site -> data/
+                                      #   (about 2.5 min at ~19 MB/s, plus unpacking)
 python run_experiments.py smoke       # SMOKE TEST: 300 images, 1 epoch, head-only + LoRA r=8
                                       #   (~1 min on an RTX 3080; ~5 min on a CPU only, i7-8700K, float32)
 python run_experiments.py all         # HEADLINE RESULT: LR grid -> final runs -> ablation -> tables + plot
-                                      #   (20 training runs, ~3 h on the GPU; see "Retraining from scratch" below)
+                                      #   (on a fresh clone this only rebuilds the tables from the committed logs;
+                                      #   retraining all 20 runs takes ~3 h, see "Retraining from scratch" below)
 ```
+
+The first training run also downloads the pretrained ViT-B/16 weights from Hugging Face (346 MB, once).
 
 **No NVIDIA GPU or a Mac?** The `+cu130` builds in `requirements.txt` exist for Windows and Linux (they also run on
 a CPU), but not for macOS. On a Mac, install the same versions from PyPI instead:
